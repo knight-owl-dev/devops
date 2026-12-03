@@ -2,7 +2,7 @@
 
 # Every stage shares one base: the native .so modules built in lua-builder load
 # under the final stage's interpreter and need its glibc ABI.
-ARG BASE_IMAGE=node:26-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc
+ARG BASE_IMAGE=node:26-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5
 
 # Toolchain for the tools built from source. Exempt from the shared base: the
 # binaries are static, so no ABI crosses into the final stage.
