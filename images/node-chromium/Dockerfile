@@ -3,7 +3,7 @@
 # ---------- node ----------
 # Only the node binary leaves this stage. npm, npx, yarn and corepack each
 # carry a vendored dependency tree for every CVE scan to report.
-FROM node:26-alpine3.24@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS node
+FROM node:26-alpine3.25@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS node
 
 # ---------- runtime ----------
 # Coupled to the node stage: its binary links against this Alpine's musl, so
@@ -24,20 +24,12 @@ FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25d
 # pull one in, add a floor ("pkg>=fixed") with its CVE: it is both the fix and
 # the cache bust. Drop it once the base ships it, or, for a package the base
 # lacks, once a base bump has rebuilt this layer.
-#   busybox, ssl_client   CVE-2026-140044
-#   libcrypto3, libssl3   CVE-2026-107494
-#   libfontenc            CVE-2026-109908
-#   libxml2               CVE-2026-86144
-#   libxslt               CVE-2026-125350, CVE-2026-87636, CVE-2026-9947
 #
 # DL3018: Alpine keeps only the current build of a package, so an exact version
 # breaks the next build. The published digest is the pin.
 # hadolint ignore=DL3018
 RUN apk add --no-cache chromium \
-    libstdc++ libgcc libatomic font-noto font-opensans tini \
-    "busybox>=1.37.0-r32" "ssl_client>=1.37.0-r32" \
-    "libcrypto3>=3.5.10-r0" "libssl3>=3.5.10-r0" \
-    "libfontenc>=1.1.10-r0" "libxml2>=2.13.9-r3" "libxslt>=1.1.43-r4"
+    libstdc++ libgcc libatomic font-noto font-opensans tini
 
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 

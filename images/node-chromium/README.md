@@ -10,7 +10,7 @@ time, so the digest is what freezes them.
 
 | Component | Contract | Source |
 | --- | --- | --- |
-| [Node.js](https://nodejs.org/) | `/usr/local/bin/node` | `node:26-alpine3.24` |
+| [Node.js](https://nodejs.org/) | `/usr/local/bin/node` | `node:26-alpine3.25` |
 | [Chromium](https://www.chromium.org/) | `/usr/bin/chromium-browser` | Alpine `chromium` |
 | [Noto](https://notofonts.github.io/) | Chromium draws family `Noto Sans` | Alpine `font-noto` |
 | [Open Sans](https://github.com/googlefonts/opensans) | Chromium draws family `Open Sans` | Alpine `font-opensans` |
@@ -31,7 +31,7 @@ docker buildx imagetools inspect \
 ## Usage
 
 ```dockerfile
-FROM node:26-alpine3.24@sha256:… AS deps
+FROM node:26-alpine3.25@sha256:… AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
