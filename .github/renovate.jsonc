@@ -74,6 +74,18 @@
       "groupName": "node-chromium base images"
     },
 
+    // Majors and minors get a PR of their own. The node tag's -alpineX.Y
+    // suffix never moves, so an Alpine minor stays red until the node stage
+    // is bumped by hand, and must not hold the group's digest bumps back.
+    // Rebased only on conflict: each rebase re-runs the full image gate on a
+    // PR known to fail.
+    {
+      "matchFileNames": ["images/node-chromium/Dockerfile"],
+      "matchUpdateTypes": ["major", "minor"],
+      "groupName": "node-chromium base majors and minors",
+      "rebaseWhen": "conflicted"
+    },
+
     // Trivy moves by hand. The scanner version is pinned in three places
     // scripts/lib/validate-trivy-pins.sh holds equal, one of them a Makefile
     // no manager reads — so a PR touching only the workflow and the action lands

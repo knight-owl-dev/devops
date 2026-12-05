@@ -130,10 +130,10 @@ Create `images/docs/.trivyignore.yaml` with the template header and an empty
 [Add an Image](../add-image.md#vulnerability-scanning)).
 
 > **Gotcha — it's effectively required, not optional.** `make scan` names this
-> file via `--ignorefile`, and `publish.yml` / `cve-monitor.yml`
-> pass `trivyignores:` unconditionally. A missing file breaks the scan, even
-> when you have nothing to suppress. An empty `vulnerabilities:` block is the
-> correct "no suppressions" state.
+> file via `--ignorefile`, and the `build-verify-scan` action /
+> `cve-monitor.yml` pass `trivyignores:` unconditionally. A missing file breaks
+> the scan from the image's first PR, even when you have nothing to suppress.
+> An empty `vulnerabilities:` block is the correct "no suppressions" state.
 
 ## 5. Write the compose file (local builds only)
 

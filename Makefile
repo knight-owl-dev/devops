@@ -40,7 +40,7 @@ tools-image:
 
 .PHONY: sync resolve build verify scan clean set-version get-version release \
 	lint lint-fix lint-lockfile lint-docker lint-sh lint-sh-fmt lint-sh-fmt-fix \
-	lint-actions lint-md lint-md-fix lint-js lint-js-fix lint-spell lint-man man test-package test-bats test-images \
+	lint-actions lint-md lint-md-fix lint-js lint-js-fix lint-spell lint-man man test-package test-bats test-images scan-only \
 	tools-image help
 
 # Resolve latest versions, build, and verify image
@@ -68,7 +68,7 @@ release:
 
 # Build image locally. NO_CACHE=1 rebuilds every layer: a cached apt layer
 # holds distro packages at the version the cache captured, so scanning over one
-# reports CVEs that CI, installing fresh from the security repo, has patched.
+# reports CVEs a fresh install from the security repo has patched.
 ifdef NO_CACHE
 BUILD_FLAGS := --no-cache
 endif
@@ -123,6 +123,10 @@ endif
 TRIVY_IMAGE := aquasec/trivy:0.77.0
 
 scan: build
+	@$(MAKE) --no-print-directory scan-only
+
+# Scan $(IMAGE_TAG) as already built; test-images builds its own.
+scan-only:
 	@echo "Scanning $(IMAGE_TAG) for vulnerabilities$(if $(NO_IGNORE), (suppressions disabled),)..."
 	@$(DOCKER_RUN) \
 		-v /var/run/docker.sock:/var/run/docker.sock \
@@ -178,7 +182,7 @@ lint-docker:
 # only, not globally.
 lint-sh:
 	@echo "Linting shell scripts..." \
-		&& shellcheck scripts/*.sh scripts/*/*.sh tests/deb/*.sh images/*/bin/* images/*/build/*.sh \
+		&& shellcheck scripts/*.sh scripts/*/*.sh tests/deb/*.sh tests/images/*.sh images/*/bin/* images/*/build/*.sh \
 		&& shellcheck -e SC2154 $$(find tests/bats -type f \( -name '*.bash' -o -name '*.bats' \)) \
 		&& echo "OK"
 
@@ -242,18 +246,12 @@ test-package: IMAGE :=
 test-package:
 	@IMAGE='$(IMAGE)' ./tests/deb/test-all.sh
 
-# The PR image gate, locally: scan (which builds) and verify the images CI's
-# Images check covers (buildable_images); IMAGE=<name> scopes to one. Cached for
-# fast iteration — NO_CACHE=1 rebuilds every layer, as /pr-create runs it.
+# The PR image gate, locally: every buildable image, built as CI's image legs
+# build it (host arch, publish's cache), then scanned and verified. IMAGE=<name>
+# scopes to one; NO_CACHE=1 builds fresh. See tests/images/test-all.sh.
 test-images: IMAGE :=
 test-images:
-	@set -e; \
-	images='$(IMAGE)'; \
-	[ -n "$${images}" ] || images="$$(bash -c '. scripts/lib/images.sh && buildable_images')"; \
-	for image in $${images}; do \
-		$(MAKE) --no-print-directory scan IMAGE="$${image}"; \
-		$(MAKE) --no-print-directory verify IMAGE="$${image}"; \
-	done
+	@IMAGE='$(IMAGE)' NO_CACHE='$(NO_CACHE)' ./tests/images/test-all.sh
 
 # Run BATS tests. BATS_RUNNER defaults to running inside the ci-tools
 # container via `docker run`, so `make test-bats` works from a stock
@@ -291,7 +289,7 @@ help:
 	@echo "  make release BUMP=patch    Open a release PR, version bumped from latest tag"
 	@echo "  make release VERSION=1.3.0 Open a release PR at an explicit version"
 	@echo "  make build             Build image locally"
-	@echo "  make build NO_CACHE=1  Build without layer cache (matches CI)"
+	@echo "  make build NO_CACHE=1  Build without layer cache (fresh distro packages)"
 	@echo "  make verify            Verify all tools in the built image"
 	@echo "  make scan              Scan image for vulnerabilities"
 	@echo "  make scan NO_IGNORE=1  Scan without .trivyignore.yaml suppressions"
@@ -315,8 +313,8 @@ help:
 	@echo "  make test-bats         Run BATS tests inside the ci-tools image"
 	@echo "  make test-package      Build and test debs for all distributable images"
 	@echo "  make test-package IMAGE=foo  Scope deb build/test to one image"
-	@echo "  make test-images       Build, verify and scan every image (the PR image gate)"
-	@echo "  make test-images NO_CACHE=1  ...without layer cache, as /pr-create runs it"
+	@echo "  make test-images       Build (as CI does), scan and verify every image"
+	@echo "  make test-images NO_CACHE=1  ...built fresh, to test a cache bust"
 	@echo "  make help              Show this message"
 	@echo ""
 	@echo "  * Writes images/\$$(IMAGE)/versions.lock"

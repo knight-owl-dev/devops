@@ -1,15 +1,17 @@
 name: "Build, Verify and Scan"
 description: |
   Builds one image for one architecture into the local Docker store, verifies
-  its tools, and scans it. CI runs this on every PR and publish before every
-  push, so a green PR passed the gates its release will.
+  its tools, and scans it; with `push`, then pushes it by digest. CI runs it on
+  every PR and publish on every release, so a green PR passed the gates its
+  release will, and the push builds from the inputs the gate scanned.
 
   Prerequisites:
     - The repository is checked out
     - The runner's architecture matches `arch`
+    - A GHCR login with packages: read; without it the cache import fails with
+      a warning and the scan sees fresh layers, not the ones a release ships
 
-  Leaves a buildx builder whose cache a later build in the same job hits, and
-  the image as <image>:verify.
+  Leaves the image as <image>:verify.
 
 inputs:
   image:
@@ -22,11 +24,15 @@ inputs:
     description: "Release tag (e.g. v1.3.0) to stamp; empty builds the lockfile as is"
     required: false
     default: ""
+  push:
+    description: "Push to GHCR by digest and export the build cache (publish only)"
+    required: false
+    default: "false"
 
 outputs:
-  build-args:
-    description: "The build args used, for a later build that must match"
-    value: ${{ steps.args.outputs.build_args }}
+  digest:
+    description: "The pushed manifest's digest; empty without push"
+    value: ${{ steps.push.outputs.digest }}
 
 runs:
   using: "composite"
@@ -37,7 +43,13 @@ runs:
       env:
         IMAGE: ${{ inputs.image }}
         TAG: ${{ inputs.release-tag }}
+        PUSH: ${{ inputs.push }}
       run: |
+        # A push without a tag would publish a digest labeled `local`.
+        if [[ "${PUSH}" == true && -z "${TAG}" ]]; then
+          echo "ERROR: push requires release-tag" >&2
+          exit 1
+        fi
         {
           echo "build_args<<LOCKFILE_EOF"
           if [[ -n "${TAG}" ]]; then
@@ -104,3 +116,34 @@ runs:
         trivy-config: trivy.yaml
         trivyignores: images/${{ inputs.image }}/.trivyignore.yaml
         skip-setup-trivy: true
+
+    # Pushed under its digest with no tag, so neither arch claims :latest on
+    # its own. Publish's manifest job names them.
+    - name: Build and push by digest
+      id: push
+      if: ${{ inputs.push == 'true' }}
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: images/${{ inputs.image }}/
+        build-contexts: shared=scripts/build
+        platforms: linux/${{ inputs.arch }}
+        build-args: ${{ steps.args.outputs.build_args }}
+        outputs: type=image,name=ghcr.io/knight-owl-dev/${{ inputs.image }},push-by-digest=true,name-canonical=true,push=true
+        sbom: true
+        provenance: true
+        cache-from: type=registry,ref=ghcr.io/knight-owl-dev/${{ inputs.image }}:buildcache-${{ inputs.arch }}
+        # Exported after the scan: buildcache-<arch> is a tag on the same
+        # package as :latest, so a failed scan must leave none of its layers
+        # reachable. Costs no rebuild — the builder outlives the Build step, so
+        # this build hits local cache.
+        #
+        # A registry ref and not type=gha: publish runs on tag pushes, an
+        # Actions cache is readable only from the ref that wrote it and from
+        # the default branch, and each release is its own tag — so nothing
+        # written there would ever be read back. One ref per arch; the two hold
+        # different layers.
+        #
+        # mode=max caches every stage. ci-tools compiles luarocks in a
+        # `lua-builder` stage that reaches the final image only through
+        # COPY --from, which a final-image-only cache never records.
+        cache-to: type=registry,ref=ghcr.io/knight-owl-dev/${{ inputs.image }}:buildcache-${{ inputs.arch }},mode=max

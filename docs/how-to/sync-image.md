@@ -77,16 +77,16 @@ Commit the updated lockfile after resolving.
 Local and CI builds both use the same Dockerfile and lockfile but differ in how
 build args are injected:
 
-| | Local (`make build`) | CI (`publish` workflow) |
+| | Local (`make build`) | CI (`build-verify-scan` action) |
 | --- | --- | --- |
 | Orchestrator | Docker Compose | `docker/build-push-action` |
-| Config | `images/<IMAGE>/compose.yaml` | `.github/workflows/publish.yml` |
+| Config | `images/<IMAGE>/compose.yaml` | `.github/actions/build-verify-scan/action.yml` |
 | Arg injection | `--env-file versions.lock` | Lockfile content piped as `build-args` |
-| Tag | `<IMAGE>:local` | `ghcr.io/knight-owl-dev/<IMAGE>:latest` + version |
+| Tag | `<IMAGE>:local` | `<IMAGE>:verify`; publish pushes `:latest` + version |
 
 `compose.yaml` exists purely for local development — it reads `versions.lock`
-as an env file and forwards the values as Docker build args. The CI workflow
-does not use Compose; it loads the lockfile content directly into
-`build-push-action` build args via a matrix job per image.
+as an env file and forwards the values as Docker build args. CI does not use
+Compose; the action loads the lockfile content directly into
+`build-push-action` build args, once per image and architecture.
 
 See [Publish an Image](publish-image.md) for the CI workflow details.

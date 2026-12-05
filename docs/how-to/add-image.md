@@ -62,13 +62,15 @@ both are auto-discovered:
 
 ### Vulnerability scanning
 
-`publish.yml` (and the scheduled `cve-monitor.yml`) scan the built image with
-Trivy for fixed `CRITICAL`/`HIGH` CVEs. Scan policy is shared across images by
+The `build-verify-scan` action (on every PR, and in `publish.yml`) and the
+scheduled `cve-monitor.yml` scan the built image with Trivy for fixed
+`CRITICAL`/`HIGH` CVEs. Scan policy is shared across images by
 the repo-root `trivy.yaml`, so a new image needs no policy wiring — only its own
 suppression file. **Always add
 `images/<name>/.trivyignore.yaml`, even with nothing to suppress** — `make scan`
-passes `--ignorefile` and both workflows pass `trivyignores:`
-unconditionally, so a missing file breaks the scan. Seed it with the template
+passes `--ignorefile` and the action and `cve-monitor.yml` pass
+`trivyignores:` unconditionally, so a missing file breaks the scan — from the
+image's first PR. Seed it with the template
 below; an empty `vulnerabilities:` block is the correct "nothing suppressed"
 state. Add an entry only when you need to suppress a specific CVE — each entry
 needs a `statement` (justification) and an `expired_at` date so the suppression
@@ -147,8 +149,8 @@ mkdir -p images/<name> scripts/<name>
     repo-wide `scripts/build/go-install.sh` — see `images/ci-tools/Dockerfile`. A
     `GO_IMAGE` digest pin in the Dockerfile picks the toolchain, and Renovate
     moves it like any base image.
-  - Wire the `shared` build context in `compose.yaml` (step 5). `publish.yml`
-    passes it for every image.
+  - Wire the `shared` build context in `compose.yaml` (step 5). The
+    `build-verify-scan` action passes it for every image.
 - For tools installed from npm:
   - No ARG. `make resolve` generates `images/<name>/npm/<tool>/`, and the build
     installs from the committed lockfile with `npm ci` — see
@@ -283,8 +285,9 @@ make lint-lockfile IMAGE=<name>
 An image whose dependencies are all pinned elsewhere — a base image digest, a
 committed `package-lock.json` — has nothing to put in `versions.lock` and gets an
 empty one. The file still has to exist: `validate-lockfile.sh` and `make build`
-both read it unconditionally. Leave it empty: `publish.yml` pipes the file
-straight into `build-args`, so even a comment line reaches the build.
+both read it unconditionally. Leave it empty: the `build-verify-scan` action
+pipes the file straight into `build-args`, so even a comment line reaches the
+build.
 
 ### 7. Verify the full workflow
 

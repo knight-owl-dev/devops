@@ -124,10 +124,10 @@ they reach consumers:
 ### CVE Scanning (Trivy)
 
 Every PR builds and scans every image, and the publish workflow scans the
-single-platform `:verify` image again before any registry interaction. Both run
+single-platform `:verify` image again before any registry write. Both run
 the `build-verify-scan` action, so a green PR passed the gate its release will.
-A CVE disclosed in an image the PR didn't touch turns it red too: the image
-isn't publishable either way.
+A CVE in an image the PR didn't touch turns it red too, by design: it is
+fixed now rather than at that image's next release.
 
 Scan policy lives in the repo-root `trivy.yaml`, read by `make scan`, the
 `build-verify-scan` action, and the CVE monitor, so local and CI scans cannot

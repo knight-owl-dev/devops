@@ -52,9 +52,10 @@ jobs:
         id: distributable
         run: ./scripts/list-images.sh distributable
 
-  # Every image on every PR, not just those the PR touches: green means main
-  # plus this change would publish, with no list of inputs to get wrong. A CVE
-  # disclosed in an untouched image turns the PR red, as it would the release.
+  # Every image on every PR, not just those the PR touches: green means every
+  # image on main plus this change passes the gate, with no list of inputs to
+  # get wrong. A CVE in an untouched image turns the PR red by design, so it is
+  # fixed now rather than at that image's next release.
   image:
     name: Image ${{ matrix.image }} (${{ matrix.arch }})
     needs: discover
@@ -95,8 +96,11 @@ jobs:
   images:
     name: Images
     needs: [discover, image]
-    if: ${{ !cancelled() }}
+    # always(), not !cancelled(): a required check reports a skipped job as
+    # passing, so a cancelled run must reach the guard below and fail.
+    if: ${{ always() }}
     runs-on: ubuntu-26.04-arm
+    permissions: {}
     steps:
       - name: Require every image leg to pass
         env:

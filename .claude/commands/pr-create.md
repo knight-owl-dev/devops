@@ -122,13 +122,13 @@ Run the gates CI requires, after any review fixes, so the PR opens green:
 ```bash
 make lint
 make test-bats
-make test-images NO_CACHE=1
+make test-images
+make test-package
 ```
 
-`NO_CACHE=1` rebuilds every layer, so the scan sees what a fresh build ships.
-`test-images` covers every image, not just those the branch touches: CI gates
-the PR on all of them. On a failure, stop and report it; fix and commit before
-drafting.
+`test-images` builds every image, not just those the branch touches, as CI's
+image legs do: the host's arch, from publish's build cache. CI alone covers the
+other arch. On a failure, stop and report it; fix and commit before drafting.
 
 ### 8. Determine Labels
 
