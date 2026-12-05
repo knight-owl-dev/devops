@@ -52,11 +52,12 @@ Each architecture builds on a native runner: `ubuntu-26.04` for amd64,
 `ubuntu-26.04-arm` for arm64. Nothing in the publish path runs under QEMU
 emulation.
 
-1. Loads `images/<image>/versions.lock` as build args, substituting `=local`
-   with the image's version
-2. Builds for the runner's own architecture and runs `make verify`
-3. Scans for CRITICAL/HIGH CVEs with Trivy (fails the build on findings)
-4. Pushes to GHCR under its digest with no tag, carrying SBOM and provenance
+1. Runs the `build-verify-scan` action, the same gate every PR runs:
+   - loads `images/<image>/versions.lock` as build args, substituting `=local`
+     with the image's version
+   - builds for the runner's own architecture and runs `make verify`
+   - scans for CRITICAL/HIGH CVEs with Trivy (fails the build on findings)
+2. Pushes to GHCR under its digest with no tag, carrying SBOM and provenance
    attestations, and uploads the digest as an artifact
 
 ### publish — assemble and sign the manifest list (per image in the build set)
@@ -140,13 +141,20 @@ additionally requires a `distributable` marker and packaging files. See
 | `latest` | `ghcr.io/knight-owl-dev/<image>:latest` | Most recent release |
 | version | `ghcr.io/knight-owl-dev/<image>:v1.0.0` | The release the image last shipped in |
 
-## CI Packaging Gate
+## CI Gates
 
-On every PR, the CI workflow (`ci.yml`) auto-discovers distributable images and,
-for each, runs `build-deb` to build the deb and `test-deb` to install it across a
-matrix of Debian and Ubuntu containers (amd64 + arm64), verifying binaries,
-symlinks, man pages, and version output. This catches packaging regressions
-before a release.
+On every PR, the CI workflow (`ci.yml`) auto-discovers images and runs two
+gates.
+
+**Image gate.** Every image, whether or not the PR touches it, goes through the
+`build-verify-scan` action on both architectures, reading publish's build cache
+without writing to it. The single required check `Images` aggregates the legs.
+Green means `main` plus the PR would publish; a CVE disclosed in an untouched
+image turns the PR red, since the next release would fail on it too.
+
+**Packaging gate.** For each distributable image, `build-deb` builds the deb and
+`test-deb` installs it across a matrix of Debian and Ubuntu containers (amd64 +
+arm64), verifying binaries, symlinks, man pages, and version output.
 
 Run the packaging test locally with `make test-package`.
 
@@ -175,7 +183,7 @@ for verification commands and full details.
 
 ### Vulnerability Scan Failure Runbook
 
-If the Trivy scan fails during publish:
+If the Trivy scan fails on a PR or during publish:
 
 1. **Reproduce locally** — run `make scan NO_CACHE=1` to confirm the finding.
    A cached apt layer keeps distro packages at the version the cache captured,

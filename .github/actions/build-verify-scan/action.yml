@@ -1,0 +1,106 @@
+name: "Build, Verify and Scan"
+description: |
+  Builds one image for one architecture into the local Docker store, verifies
+  its tools, and scans it. CI runs this on every PR and publish before every
+  push, so a green PR passed the gates its release will.
+
+  Prerequisites:
+    - The repository is checked out
+    - The runner's architecture matches `arch`
+
+  Leaves a buildx builder whose cache a later build in the same job hits, and
+  the image as <image>:verify.
+
+inputs:
+  image:
+    description: "Image to build (a directory under images/)"
+    required: true
+  arch:
+    description: "Target architecture (amd64 or arm64)"
+    required: true
+  release-tag:
+    description: "Release tag (e.g. v1.3.0) to stamp; empty builds the lockfile as is"
+    required: false
+    default: ""
+
+outputs:
+  build-args:
+    description: "The build args used, for a later build that must match"
+    value: ${{ steps.args.outputs.build_args }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Load build args
+      id: args
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        TAG: ${{ inputs.release-tag }}
+      run: |
+        {
+          echo "build_args<<LOCKFILE_EOF"
+          if [[ -n "${TAG}" ]]; then
+            sed "s/=local$/=${TAG#v}/" "images/${IMAGE}/versions.lock"
+            echo "IMAGE_VERSION=${TAG}"
+          else
+            cat "images/${IMAGE}/versions.lock"
+          fi
+          echo "LOCKFILE_EOF"
+        } >> "${GITHUB_OUTPUT}"
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+    - name: Build
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: images/${{ inputs.image }}/
+        # scripts/build/ helpers; mirrors additional_contexts in compose.yaml.
+        build-contexts: shared=scripts/build
+        # Constrains the build to the arch named. Redundant on a native runner;
+        # without it, an arch paired with the wrong runner builds that runner's
+        # platform and the index carries one architecture twice.
+        platforms: linux/${{ inputs.arch }}
+        load: true
+        tags: ${{ inputs.image }}:verify
+        build-args: ${{ steps.args.outputs.build_args }}
+        # Publish's cache, read-only here: a PR scans the layers a release
+        # would ship, stale distro packages included.
+        cache-from: type=registry,ref=ghcr.io/knight-owl-dev/${{ inputs.image }}:buildcache-${{ inputs.arch }}
+
+    - name: Verify tools
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+      run: make verify IMAGE="${IMAGE}" IMAGE_TAG="${IMAGE}:verify"
+
+    - name: Assert scan policy is present
+      # trivy-config fails open: a trivy.yaml Trivy cannot read scans with
+      # defaults and exits 0, un-gating the scan. Rationale in cve-monitor.yml.
+      shell: bash
+      run: |
+        if [[ ! -r trivy.yaml ]]; then
+          echo "ERROR: trivy.yaml unreadable — the scan would pass without enforcing policy" >&2
+          exit 1
+        fi
+
+    # Installed uncached. trivy-action's own setup caches the binary per arch
+    # and ref, and only the arm64 CVE monitor saves on main: PR and tag legs
+    # miss and race to save entries nothing reads back.
+    - name: Install Trivy
+      uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+      with:
+        # Keep in sync with the Makefile and cve-monitor.yml (see trivy.yaml).
+        version: v0.77.0
+
+    - name: Scan for vulnerabilities
+      # Policy comes from trivy.yaml. Do not add severity/exit-code/
+      # ignore-unfixed inputs here — the action turns any input it receives
+      # into a TRIVY_* env var, which overrides the config file.
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
+      with:
+        image-ref: ${{ inputs.image }}:verify
+        trivy-config: trivy.yaml
+        trivyignores: images/${{ inputs.image }}/.trivyignore.yaml
+        skip-setup-trivy: true

@@ -324,10 +324,12 @@ flow.
 
 `publish.yml`, `ci.yml`, and `cve-monitor.yml` all **auto-discover** images —
 `publish.yml` builds each image stamped to the release version
-(`images/<name>/version == <tag>`), `ci.yml` builds/tests debs for each image
-with a `distributable` marker, and `cve-monitor.yml` scans each image whose
-`:latest` is published (see [Vulnerability scanning](#vulnerability-scanning)
-above). No matrix edit is needed in any of them.
+(`images/<name>/version == <tag>`), `ci.yml` builds, verifies and scans every
+image with a `Dockerfile` (so a new image is gated from its first PR) and
+builds/tests debs for each image with a `distributable` marker, and
+`cve-monitor.yml` scans each image whose `:latest` is published (see
+[Vulnerability scanning](#vulnerability-scanning) above). No matrix edit is
+needed in any of them.
 
 ### 10. Add Makefile lint targets (if applicable)
 

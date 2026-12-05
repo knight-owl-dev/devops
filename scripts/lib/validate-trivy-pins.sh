@@ -20,9 +20,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
 makefile="${REPO_ROOT}/Makefile"
-workflows=(
-  "${REPO_ROOT}/.github/workflows/publish.yml"
+# Workflows and composite actions that install Trivy. An action's runs.steps
+# is read as one job.
+sites=(
   "${REPO_ROOT}/.github/workflows/cve-monitor.yml"
+  "${REPO_ROOT}/.github/actions/build-verify-scan/action.yml"
 )
 
 errors=0
@@ -46,11 +48,11 @@ expected="${make_pin#v}"
 # GitHub release tag from each step that installs Trivy — v-prefixed. That is
 # a setup-trivy step, or a trivy-action step running its own setup; one that
 # skips setup needs a setup-trivy step earlier in its job.
-for workflow in "${workflows[@]}"; do
-  name="$(basename "${workflow}")"
+for site in "${sites[@]}"; do
+  name="${site#"${REPO_ROOT}/"}"
 
-  if [[ ! -f "${workflow}" ]]; then
-    fail "${name}: workflow not found"
+  if [[ ! -f "${site}" ]]; then
+    fail "${name}: not found"
     continue
   fi
 
@@ -60,7 +62,7 @@ for workflow in "${workflows[@]}"; do
   # SC2016: the $names below are yq variables.
   # shellcheck disable=SC2016
   steps="$(
-    yq -r '.jobs[] | (.steps // []) as $steps
+    yq -r '(((.jobs // {})[] | .steps // []), (.runs.steps // [])) as $steps
       | [$steps | to_entries | .[]
         | select(.value.uses // "" | test("^aquasecurity/setup-trivy@")) | .key] as $setups
       | $steps | to_entries | .[] | .key as $i | .value
@@ -69,7 +71,7 @@ for workflow in "${workflows[@]}"; do
         (.with["skip-setup-trivy"] // "false" | tostring),
         (.with.version // "MISSING"),
         ($setups | map(select(. < $i)) | length | tostring)]
-      | join(" ")' "${workflow}"
+      | join(" ")' "${site}"
   )"
 
   if [[ "${steps}" != *trivy-action* ]]; then
