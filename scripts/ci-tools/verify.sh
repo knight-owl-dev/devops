@@ -143,6 +143,9 @@ check "stylelint" "${STYLELINT_VERSION}" stylelint --version
 check "cspell" "${CSPELL_VERSION}" cspell --version
 check "prettier" "${PRETTIER_VERSION}" prettier --version
 check_npm_plugins prettier prettier prettier_loads
+# Presence-only by design: `local` is a label the build stamps, not a pinned
+# artifact (docs/how-to/sync-image.md), and the sourced lockfile overrides the
+# image's value of this variable.
 check "validate-action-pins" "${VALIDATE_ACTION_PINS_VERSION}" \
   validate-action-pins --version
 check "bats" "${BATS_VERSION}" bats --version
