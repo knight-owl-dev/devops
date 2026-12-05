@@ -16,10 +16,8 @@ jobs:
       # toolchain parity. This job already runs inside it, so run the linters
       # directly rather than nesting a container.
       - name: Lint
-        # Authenticated pin lookups: shared runner IPs exhaust the 60 req/hr
-        # unauthenticated limit.
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+        # No GITHUB_TOKEN: aquasecurity refuses the job token, and
+        # validate-action-pins only warns on a ref it cannot resolve.
         run: make lint LINT_RUNNER=make
 
   bats:
