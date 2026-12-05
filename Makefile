@@ -125,8 +125,10 @@ TRIVY_IMAGE := aquasec/trivy:0.77.0
 scan: build
 	@$(MAKE) --no-print-directory scan-only
 
-# Scan $(IMAGE_TAG) as already built; test-images builds its own.
+# Scan $(IMAGE_TAG) as already built; test-images builds its own. Trivy scans
+# with defaults when --config is unreadable, so the policy is asserted first.
 scan-only:
+	@test -r trivy.yaml || { echo "ERROR: trivy.yaml unreadable — the scan would pass without enforcing policy" >&2; exit 1; }
 	@echo "Scanning $(IMAGE_TAG) for vulnerabilities$(if $(NO_IGNORE), (suppressions disabled),)..."
 	@$(DOCKER_RUN) \
 		-v /var/run/docker.sock:/var/run/docker.sock \
@@ -249,9 +251,8 @@ test-package: IMAGE :=
 test-package:
 	@IMAGE='$(IMAGE)' ./tests/deb/test-all.sh
 
-# The PR image gate, locally: every buildable image, built as CI's image legs
-# build it (host arch, publish's cache), then scanned and verified. IMAGE=<name>
-# scopes to one; NO_CACHE=1 builds fresh. See tests/images/test-all.sh.
+# The PR image gate, locally; see tests/images/test-all.sh. The empty default
+# overrides the global IMAGE, as for test-package.
 test-images: IMAGE :=
 test-images:
 	@IMAGE='$(IMAGE)' NO_CACHE='$(NO_CACHE)' ./tests/images/test-all.sh

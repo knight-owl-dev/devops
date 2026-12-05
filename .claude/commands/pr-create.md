@@ -112,8 +112,8 @@ Use AskUserQuestion, defaulting to the offer that matches the diff:
   - "Run /code-review" — correctness pass
   - "Skip — already reviewed"
 
-If it runs, present the findings, apply the accepted fixes, and re-stage before
-continuing.
+If it runs, present the findings, apply the accepted fixes, and commit them
+before continuing.
 
 ### 7. Run the PR Prerequisites
 
@@ -126,9 +126,9 @@ make test-images
 make test-package
 ```
 
-`test-images` builds every image, not just those the branch touches, as CI's
-image legs do: the host's arch, from publish's build cache. CI alone covers the
-other arch. On a failure, stop and report it; fix and commit before drafting.
+Run them on a clean tree: CI tests the pushed commits, not the working tree.
+`test-images` covers the host's arch only; CI covers the other. On a failure,
+stop and report it; fix and commit before drafting.
 
 ### 8. Determine Labels
 
@@ -219,7 +219,7 @@ git status -sb
 ```
 
 If there is no upstream, push with tracking. Push too when the branch is ahead
-of its upstream: a review fix from step 6 can land after an earlier push.
+of its upstream: a fix from step 6 or 7 can land after an earlier push.
 
 ```bash
 git push -u origin <branch-name>   # no upstream

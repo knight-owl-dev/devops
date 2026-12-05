@@ -74,15 +74,23 @@
       "groupName": "node-chromium base images"
     },
 
-    // Majors and minors get a PR of their own. The node tag's -alpineX.Y
-    // suffix never moves, so an Alpine minor stays red until the node stage
-    // is bumped by hand, and must not hold the group's digest bumps back.
-    // Rebased only on conflict: each rebase re-runs the full image gate on a
-    // PR known to fail.
+    // Majors and minors get a PR of their own, so they never hold the group's
+    // digest bumps back.
     {
       "matchFileNames": ["images/node-chromium/Dockerfile"],
       "matchUpdateTypes": ["major", "minor"],
-      "groupName": "node-chromium base majors and minors",
+      "groupName": "node-chromium base majors and minors"
+    },
+
+    // Alpine bumps split off further: the node tag's -alpineX.Y suffix never
+    // moves, so one stays red until the node stage is bumped by hand. Rebased
+    // only on conflict, since each rebase re-runs the full image gate on a PR
+    // known to fail.
+    {
+      "matchFileNames": ["images/node-chromium/Dockerfile"],
+      "matchPackageNames": ["alpine"],
+      "matchUpdateTypes": ["major", "minor"],
+      "groupName": "node-chromium Alpine",
       "rebaseWhen": "conflicted"
     },
 

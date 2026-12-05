@@ -195,7 +195,8 @@ If the Trivy scan fails on a PR or during publish:
    from publish's build cache (`buildcache-<arch>`). A distro package can sit
    at the version a cached layer captured: if `make test-images IMAGE=<image>
    NO_CACHE=1` scans clean, the finding is such a stale layer — bust its cache
-   (step 4).
+   (step 4). A finding only the other arch's leg shows can't be reproduced
+   here: re-run that CI leg after a fix, or use a host of that arch.
 2. **Identify the source layer** — Trivy output shows which package
    introduced the CVE. Check whether it comes from the base image or a
    tool installed in the Dockerfile.
@@ -252,8 +253,9 @@ cadence (~30–45 days is the default) so the entry expires after a patched
 release is likely to exist, resolving to a real version bump rather than a
 re-suppress. Re-run `make scan` to confirm the entry takes effect.
 
-**When an entry expires**, the CVE reappears in the scan (locally and in the
-scheduled CVE monitor). Re-triage it:
+**When an entry expires**, the CVE reappears in the scan — locally, in the
+scheduled CVE monitor, and on every open PR, which the image gate turns red.
+Re-triage it:
 
 - If a patched upstream release shipped, bump the tool (`make resolve
   TOOLS=<tool>`), rebuild, and **delete** the entry.

@@ -16,6 +16,8 @@ set -euo pipefail
 #
 # Requirements:
 #   - Docker with buildx, and the containerd image store for the cache import
+#   - `docker login ghcr.io` while an image's package is private (every new
+#     one starts so); without it the import falls back to fresh layers
 #
 # Exit codes:
 #   0 - Every image built, scanned clean and verified
@@ -53,6 +55,11 @@ build() {
   local lines line
   local args=()
 
+  # Called under `if !`, which suspends errexit: fail explicitly.
+  if [[ ! -r "images/${image}/versions.lock" ]]; then
+    echo "ERROR: images/${image}/versions.lock unreadable" >&2
+    return 1
+  fi
   lines="$(cat "images/${image}/versions.lock")"
   while IFS= read -r line; do
     [[ -n "${line}" ]] && args+=(--build-arg "${line}")

@@ -143,10 +143,10 @@ would stall the pipeline indefinitely. Only CVEs with a published fix fail the
 build. This policy should be revisited if the project adopts a vulnerability
 disclosure workflow or SLA-based patching cadence.
 
-Run the same scan locally:
+Run the same gate locally, for the host's arch:
 
 ```bash
-make scan
+make test-images
 ```
 
 ### Scheduled CVE Monitoring

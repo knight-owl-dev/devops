@@ -45,7 +45,12 @@ runs:
         TAG: ${{ inputs.release-tag }}
         PUSH: ${{ inputs.push }}
       run: |
-        # A push without a tag would publish a digest labeled `local`.
+        # Exact values only: the push step's `==` ignores case, this test does
+        # not. A push without a tag would publish a digest labeled `local`.
+        if [[ "${PUSH}" != true && "${PUSH}" != false ]]; then
+          echo "ERROR: push must be true or false, got '${PUSH}'" >&2
+          exit 1
+        fi
         if [[ "${PUSH}" == true && -z "${TAG}" ]]; then
           echo "ERROR: push requires release-tag" >&2
           exit 1

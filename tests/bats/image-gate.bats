@@ -15,8 +15,13 @@ setup() {
 
 # _gate_push <workflow> <job> — the push input of each gate step in the job that
 # can fail it, one per line ("false" when unset). A condition or
-# continue-on-error on the step or its job makes the gate advisory, so such a
-# step does not count.
+# continue-on-error on the step, or continue-on-error on its job, makes the gate
+# advisory, so such a step does not count. Each test pins the job's own `if:`.
+
+# _job_if <workflow> <job> — the job's `if:`.
+_job_if() {
+  yq -r ".jobs.$2.if" "${REPO_ROOT}/.github/workflows/$1"
+}
 _gate_push() {
   yq -r ".jobs.$2 | select((.[\"continue-on-error\"] // false) == false)
     | .steps[]
@@ -34,12 +39,16 @@ _step_index() {
   run _gate_push ci.yml image
   assert_success
   assert_output "false"
+  run _job_if ci.yml image
+  assert_output "\${{ needs.discover.outputs.buildable != '[]' }}"
 }
 
 @test "publish's build job runs the gate unconditionally, pushing" {
   run _gate_push publish.yml build
   assert_success
   assert_output "true"
+  run _job_if publish.yml build
+  assert_output "\${{ needs.matrix.outputs.images != '[]' }}"
 }
 
 @test "the action pushes only on its push input, after the scan" {
@@ -66,8 +75,10 @@ _step_index() {
   # A pushed image or an exported cache before the scan leaves layers no scan
   # saw reachable from the public package.
   run yq -r ".runs.steps[:${scan}][]
-    | select(.with.push // false or has(\"with\") and (.with | has(\"cache-to\"))
-      or (.with.outputs // \"\" | test(\"push=true\")))
+    | select(((.with.push // \"false\") | tostring | downcase) == \"true\"
+      or (.with // {} | has(\"cache-to\"))
+      or (.with.outputs // \"\" | test(\"push=true\"))
+      or (.run // \"\" | test(\"docker( buildx)? push|--push\")))
     | .name" "${ACTION}"
   assert_success
   assert_output ""
