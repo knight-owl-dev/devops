@@ -40,7 +40,7 @@ tools-image:
 
 .PHONY: sync resolve build verify scan clean set-version get-version release \
 	lint lint-fix lint-lockfile lint-docker lint-sh lint-sh-fmt lint-sh-fmt-fix \
-	lint-actions lint-md lint-md-fix lint-js lint-js-fix lint-spell lint-man man test-package test-bats \
+	lint-actions lint-md lint-md-fix lint-js lint-js-fix lint-spell lint-man man test-package test-bats test-images \
 	tools-image help
 
 # Resolve latest versions, build, and verify image
@@ -242,6 +242,19 @@ test-package: IMAGE :=
 test-package:
 	@IMAGE='$(IMAGE)' ./tests/deb/test-all.sh
 
+# The PR image gate, locally: scan (which builds) and verify the images CI's
+# Images check covers (buildable_images); IMAGE=<name> scopes to one. Cached for
+# fast iteration — NO_CACHE=1 rebuilds every layer, as /pr-create runs it.
+test-images: IMAGE :=
+test-images:
+	@set -e; \
+	images='$(IMAGE)'; \
+	[ -n "$${images}" ] || images="$$(bash -c '. scripts/lib/images.sh && buildable_images')"; \
+	for image in $${images}; do \
+		$(MAKE) --no-print-directory scan IMAGE="$${image}"; \
+		$(MAKE) --no-print-directory verify IMAGE="$${image}"; \
+	done
+
 # Run BATS tests. BATS_RUNNER defaults to running inside the ci-tools
 # container via `docker run`, so `make test-bats` works from a stock
 # macOS host without needing bats installed. CI (already inside the
@@ -302,6 +315,8 @@ help:
 	@echo "  make test-bats         Run BATS tests inside the ci-tools image"
 	@echo "  make test-package      Build and test debs for all distributable images"
 	@echo "  make test-package IMAGE=foo  Scope deb build/test to one image"
+	@echo "  make test-images       Build, verify and scan every image (the PR image gate)"
+	@echo "  make test-images NO_CACHE=1  ...without layer cache, as /pr-create runs it"
 	@echo "  make help              Show this message"
 	@echo ""
 	@echo "  * Writes images/\$$(IMAGE)/versions.lock"

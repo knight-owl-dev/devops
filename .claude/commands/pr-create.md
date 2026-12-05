@@ -115,7 +115,22 @@ Use AskUserQuestion, defaulting to the offer that matches the diff:
 If it runs, present the findings, apply the accepted fixes, and re-stage before
 continuing.
 
-### 7. Determine Labels
+### 7. Run the PR Prerequisites
+
+Run the gates CI requires, after any review fixes, so the PR opens green:
+
+```bash
+make lint
+make test-bats
+make test-images NO_CACHE=1
+```
+
+`NO_CACHE=1` rebuilds every layer, so the scan sees what a fresh build ships.
+`test-images` covers every image, not just those the branch touches: CI gates
+the PR on all of them. On a failure, stop and report it; fix and commit before
+drafting.
+
+### 8. Determine Labels
 
 Based on the issue labels and commit content, recommend applicable labels:
 
@@ -132,7 +147,7 @@ Based on the issue labels and commit content, recommend applicable labels:
 
 If the related issue has labels, prefer to match them.
 
-### 8. Draft PR Content
+### 9. Draft PR Content
 
 Follow the PR template (`.github/pull_request_template.md`):
 
@@ -168,7 +183,7 @@ Group related changes conceptually.]
 Omit this section if not needed.]
 ```
 
-### 9. Generate PR Title
+### 10. Generate PR Title
 
 Create an outcome-focused title that:
 
@@ -180,7 +195,7 @@ Create an outcome-focused title that:
   appends the PR number during squash merge; issue linking belongs in the body via `Refs #NN`
   or `Fixes #NN`
 
-### 10. Preview and Confirm
+### 11. Preview and Confirm
 
 Show the user a preview of:
 
@@ -195,7 +210,7 @@ Use AskUserQuestion to confirm before creating, with options to:
 - Edit the content
 - Add/remove labels
 
-### 11. Push Branch if Needed
+### 12. Push Branch if Needed
 
 Check if the branch has been pushed to remote:
 
@@ -216,7 +231,7 @@ This works for both workflows:
 - **Clone**: `origin` is the main repository
 - **Fork**: `origin` is the user's fork (correct destination for PR branches)
 
-### 12. Create the Pull Request
+### 13. Create the Pull Request
 
 Use gh CLI to create the PR. The `--head` flag format differs based on repository topology.
 
@@ -251,7 +266,7 @@ gh pr create \
 The `--head` flag must include the fork owner prefix (e.g., `alice:my-feature-branch`) so
 GitHub knows which fork contains the branch.
 
-### 13. Output
+### 14. Output
 
 After successful creation:
 
