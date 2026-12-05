@@ -33,7 +33,7 @@ setup() {
   # An empty list passes: zero suppressions is the goal state.
   local file stmt
   for file in "${REPO_ROOT}"/images/*/.trivyignore.yaml; do
-    run yq -r '.vulnerabilities[].statement' "${file}"
+    run yq -r 'explode(.) | .vulnerabilities[].statement' "${file}"
     assert_success
     for stmt in "${lines[@]}"; do
       assert_regex "${stmt}" 'Tracking: (#[0-9]+, )*#[0-9]+\.'

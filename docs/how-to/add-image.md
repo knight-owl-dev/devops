@@ -106,6 +106,18 @@ Copy this to the new `.trivyignore.yaml` (replace `<name>`):
 #      #NN. Remove once <tool> ships a build on <fixed version>.
 #    expired_at: 2026-07-21  # ~45 days out, matching the dependency's cadence
 #
+# CVEs with one cause share one statement: anchor it on the first entry, alias
+# it on the rest.
+#
+#  - id: CVE-YYYY-NNNNN
+#    statement: &<package> >-
+#      <statement as above>
+#    expired_at: 2026-07-21
+#
+#  - id: CVE-YYYY-MMMMM
+#    statement: *<package>
+#    expired_at: 2026-07-21
+#
 vulnerabilities:
 ```
 

@@ -2,11 +2,11 @@
 
 # Every stage shares one base: the native .so modules built in lua-builder load
 # under the final stage's interpreter and need its glibc ABI.
-ARG BASE_IMAGE=node:26-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5
+ARG BASE_IMAGE=node:26-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
 
 # Toolchain for the tools built from source. Exempt from the shared base: the
 # binaries are static, so no ABI crosses into the final stage.
-ARG GO_IMAGE=golang:1.27-trixie@sha256:430985542100b871e108ccc00e8dcc5eef08ca14ee5825e98ebf563d8ffec4ee
+ARG GO_IMAGE=golang:1.27-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28
 
 # ---------- lua builder ----------
 # Compiles the Lua 5.4 rocks in a throwaway stage. luarocks, gcc, and the
@@ -173,9 +173,9 @@ FROM ${BASE_IMAGE}
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # ---------- apt ----------
-# zlib1g ships in the base; naming it upgrades it from trixie-security
-# (CVE-2026-76844, CVE-2026-85091) and busts the layer cache. Drop it once the
-# base ships deb13u1.
+# libzstd1 ships in the base; naming it upgrades it from trixie-security
+# (CVE-2026-124851) and busts the layer cache. Drop it once the base ships
+# deb13u1.
 #
 # DL3008: apt packages are intentionally unpinned
 # hadolint ignore=DL3008
@@ -195,7 +195,7 @@ RUN apt-get update \
     xmlstarlet \
     zip \
     unzip \
-    zlib1g \
+    libzstd1 \
   && apt-get clean \
   && rm -rf /var/lib/apt/lists/*
 
@@ -223,8 +223,8 @@ ENV LLS_LOG_PATH="~/.cache/lua-language-server/log" \
     LLS_META_PATH="~/.cache/lua-language-server/meta"
 
 # ---------- npm ----------
-# Upgrade npm beyond the base image version to pick up transitive dependency
-# fixes (minimatch, tar). Remove this block when the base image ships npm ≥ 11.10.1.
+# Latest npm, not the base's: its vendored dependencies are a recurring CVE
+# source, and npm ships their fixes ahead of node base rebuilds.
 ARG NPM_VERSION
 RUN npm install -g "npm@${NPM_VERSION}" \
   && npm cache clean --force
