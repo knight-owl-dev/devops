@@ -225,6 +225,9 @@ vulnerabilities:
     expired_at: 2026-07-21 # ~45 days out, matching the dependency's cadence
 ```
 
+CVEs with one cause share one statement: anchor it on the first entry
+(`statement: &<package> >-`) and alias it on the rest (`statement: *<package>`).
+
 Pick an `expired_at` window that matches the suppressed dependency's release
 cadence (~30–45 days is the default) so the entry expires after a patched
 release is likely to exist, resolving to a real version bump rather than a

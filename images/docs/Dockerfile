@@ -8,16 +8,20 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # build through the Makefile (`make docs-build`), the same way they drive
 # lint/test in ci-tools, so the build command lives in one place.
 #
-# zlib1g ships in the base; naming it upgrades it from trixie-security
-# (CVE-2026-76844, CVE-2026-85091) and busts the layer cache. Drop it once the
-# base ships deb13u1.
+# The rest ship in the base; naming them upgrades them from trixie-security and
+# busts the layer cache. Drop each once the base ships its fix:
+#   libzstd1                                      CVE-2026-124851
+#   libssl3t64, openssl, openssl-provider-legacy  CVE-2026-107494
 #
 # DL3008: apt packages are intentionally unpinned
 # hadolint ignore=DL3008
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     make \
-    zlib1g \
+    libzstd1 \
+    libssl3t64 \
+    openssl \
+    openssl-provider-legacy \
   && apt-get clean \
   && rm -rf /var/lib/apt/lists/*
 
