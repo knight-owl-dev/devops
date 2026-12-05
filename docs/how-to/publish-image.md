@@ -52,12 +52,14 @@ Each architecture builds on a native runner: `ubuntu-26.04` for amd64,
 `ubuntu-26.04-arm` for arm64. Nothing in the publish path runs under QEMU
 emulation.
 
-1. Loads `images/<image>/versions.lock` as build args, substituting `=local`
-   with the image's version
-2. Builds for the runner's own architecture and runs `make verify`
-3. Scans for CRITICAL/HIGH CVEs with Trivy (fails the build on findings)
-4. Pushes to GHCR under its digest with no tag, carrying SBOM and provenance
-   attestations, and uploads the digest as an artifact
+1. Runs the `build-verify-scan` action — the gate every PR runs — with `push`:
+   - loads `images/<image>/versions.lock` as build args, substituting `=local`
+     with the image's version
+   - builds for the runner's own architecture and runs `make verify`
+   - scans for CRITICAL/HIGH CVEs with Trivy (fails the build on findings)
+   - pushes to GHCR under its digest with no tag, carrying SBOM and provenance
+     attestations, from the same build inputs the scan saw
+2. Uploads the digest as an artifact
 
 ### publish — assemble and sign the manifest list (per image in the build set)
 
@@ -140,13 +142,24 @@ additionally requires a `distributable` marker and packaging files. See
 | `latest` | `ghcr.io/knight-owl-dev/<image>:latest` | Most recent release |
 | version | `ghcr.io/knight-owl-dev/<image>:v1.0.0` | The release the image last shipped in |
 
-## CI Packaging Gate
+## CI Gates
 
-On every PR, the CI workflow (`ci.yml`) auto-discovers distributable images and,
-for each, runs `build-deb` to build the deb and `test-deb` to install it across a
-matrix of Debian and Ubuntu containers (amd64 + arm64), verifying binaries,
-symlinks, man pages, and version output. This catches packaging regressions
-before a release.
+On every PR, the CI workflow (`ci.yml`) auto-discovers images and runs two
+gates.
+
+**Image gate.** Every image, whether or not the PR touches it, goes through the
+`build-verify-scan` action on both architectures, reading publish's build cache
+without writing to it. The single required check `Images` aggregates the legs.
+Green means every image on `main` plus the PR passes the gate. A CVE in an
+untouched image turns the PR red by design, so it is fixed now rather than at
+that image's next release — even when the PR, a release PR included, ships
+other images.
+
+Run it locally, for the host's arch, with `make test-images`.
+
+**Packaging gate.** For each distributable image, `build-deb` builds the deb and
+`test-deb` installs it across a matrix of Debian and Ubuntu containers (amd64 +
+arm64), verifying binaries, symlinks, man pages, and version output.
 
 Run the packaging test locally with `make test-package`.
 
@@ -175,12 +188,15 @@ for verification commands and full details.
 
 ### Vulnerability Scan Failure Runbook
 
-If the Trivy scan fails during publish:
+If the Trivy scan fails on a PR or during publish:
 
-1. **Reproduce locally** — run `make scan NO_CACHE=1` to confirm the finding.
-   A cached apt layer keeps distro packages at the version the cache captured,
-   so a plain `make scan` reports distro CVEs that CI, installing fresh from
-   the security repo, has already patched.
+1. **Reproduce locally** — note which arch's leg failed, then run
+   `make test-images IMAGE=<image>`, which builds the host's arch as CI does,
+   from publish's build cache (`buildcache-<arch>`). A distro package can sit
+   at the version a cached layer captured: if `make test-images IMAGE=<image>
+   NO_CACHE=1` scans clean, the finding is such a stale layer — bust its cache
+   (step 4). A finding only the other arch's leg shows can't be reproduced
+   here: re-run that CI leg after a fix, or use a host of that arch.
 2. **Identify the source layer** — Trivy output shows which package
    introduced the CVE. Check whether it comes from the base image or a
    tool installed in the Dockerfile.
@@ -196,6 +212,10 @@ If the Trivy scan fails during publish:
      (use `docker buildx imagetools inspect` for the manifest list digest).
    - **Tool CVE** — run `make resolve TOOLS=<tool>` to pull the latest
      version, then rebuild and re-scan.
+   - **Stale cached layer** — the distro ships the fix, but the cached layer
+     predates it: name the package in the `apt-get install` line, or add an
+     apk floor (`"pkg>=fixed"`), with its CVE. Each upgrades the package and
+     busts the layer; the Dockerfiles' comments carry the drop conditions.
 5. **Merge and re-release** — merge the fix, then cut a release
    (`make release VERSION=...`). The image's build context changed, so it's
    stamped to the new version and rebuilt when the release tag is promoted.
@@ -233,8 +253,9 @@ cadence (~30–45 days is the default) so the entry expires after a patched
 release is likely to exist, resolving to a real version bump rather than a
 re-suppress. Re-run `make scan` to confirm the entry takes effect.
 
-**When an entry expires**, the CVE reappears in the scan (locally and in the
-scheduled CVE monitor). Re-triage it:
+**When an entry expires**, the CVE reappears in the scan — locally, in the
+scheduled CVE monitor, and on every open PR, which the image gate turns red.
+Re-triage it:
 
 - If a patched upstream release shipped, bump the tool (`make resolve
   TOOLS=<tool>`), rebuild, and **delete** the entry.

@@ -16,6 +16,8 @@ jobs:
       # toolchain parity. This job already runs inside it, so run the linters
       # directly rather than nesting a container.
       - name: Lint
+        # No GITHUB_TOKEN: aquasecurity refuses the job token, and
+        # validate-action-pins only warns on a ref it cannot resolve.
         run: make lint LINT_RUNNER=make
 
   bats:
@@ -32,32 +34,107 @@ jobs:
       - name: Run BATS tests
         run: make test-bats BATS_RUNNER=bats
 
-  deb-images:
-    name: Discover distributable images
+  discover:
+    name: Discover images
     runs-on: ubuntu-26.04-arm
     permissions:
       contents: read
     outputs:
-      images: ${{ steps.list.outputs.images }}
+      buildable: ${{ steps.buildable.outputs.images }}
+      distributable: ${{ steps.distributable.outputs.images }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: List buildable images
+        id: buildable
+        run: ./scripts/list-images.sh buildable
+
       - name: List distributable images
-        id: list
-        run: ./scripts/list-distributable-images.sh
+        id: distributable
+        run: ./scripts/list-images.sh distributable
+
+  # Every image on every PR, not just those the PR touches: green means every
+  # image on main plus this change passes the gate, with no list of inputs to
+  # get wrong. A CVE in an untouched image turns the PR red by design, so it is
+  # fixed now rather than at that image's next release.
+  image:
+    name: Image ${{ matrix.image }} (${{ matrix.arch }})
+    needs: discover
+    if: ${{ needs.discover.outputs.buildable != '[]' }}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: read # publish's build cache
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.discover.outputs.buildable) }}
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-26.04
+          - arch: arm64
+            runner: ubuntu-26.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build, verify and scan
+        uses: ./.github/actions/build-verify-scan
+        with:
+          image: ${{ matrix.image }}
+          arch: ${{ matrix.arch }}
+
+  # The one name main's ruleset requires: the matrix legs come and go with the
+  # image set.
+  images:
+    name: Images
+    needs: [discover, image]
+    # always(), not !cancelled(): a required check reports a skipped job as
+    # passing, so a cancelled run must reach the guard below and fail.
+    if: ${{ always() }}
+    runs-on: ubuntu-26.04-arm
+    permissions: {}
+    steps:
+      - name: Require every image leg to pass
+        env:
+          DISCOVER: ${{ needs.discover.result }}
+          IMAGE: ${{ needs.image.result }}
+          BUILDABLE: ${{ needs.discover.outputs.buildable }}
+        # A skipped leg passes only when there was nothing to build.
+        run: |
+          if [[ "${DISCOVER}" != success ]]; then
+            echo "ERROR: image discovery ${DISCOVER}" >&2
+            exit 1
+          fi
+          if [[ "${IMAGE}" == success ]]; then
+            exit 0
+          fi
+          if [[ "${IMAGE}" == skipped && "${BUILDABLE}" == "[]" ]]; then
+            exit 0
+          fi
+          echo "ERROR: image legs ${IMAGE}" >&2
+          exit 1
 
   # One host builds both architectures: the tools are bash scripts, so nfpm's
   # debs don't depend on host arch. test-deb covers each arch natively.
   build-deb:
     name: Build .deb (${{ matrix.image }}-${{ matrix.arch }})
-    needs: deb-images
-    if: ${{ needs.deb-images.outputs.images != '[]' }}
+    needs: discover
+    if: ${{ needs.discover.outputs.distributable != '[]' }}
     runs-on: ubuntu-26.04-arm
     strategy:
       fail-fast: false
       matrix:
-        image: ${{ fromJSON(needs.deb-images.outputs.images) }}
+        image: ${{ fromJSON(needs.discover.outputs.distributable) }}
         arch: [amd64, arm64]
     steps:
       - name: Checkout
@@ -83,8 +160,8 @@ jobs:
 
   test-deb:
     name: Test .deb (${{ matrix.image }}-${{ matrix.distro }}-${{ matrix.arch }})
-    needs: [deb-images, build-deb]
-    if: ${{ needs.deb-images.outputs.images != '[]' }}
+    needs: [discover, build-deb]
+    if: ${{ needs.discover.outputs.distributable != '[]' }}
     runs-on: ${{ matrix.runner }}
     container: ${{ matrix.container }}
 
@@ -94,7 +171,7 @@ jobs:
       # arch / distro via include (these merge into matching combinations, so no
       # extra jobs are created).
       matrix:
-        image: ${{ fromJSON(needs.deb-images.outputs.images) }}
+        image: ${{ fromJSON(needs.discover.outputs.distributable) }}
         arch: [amd64, arm64]
         distro: [debian, ubuntu]
         include:

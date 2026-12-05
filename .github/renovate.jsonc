@@ -74,19 +74,30 @@
       "groupName": "node-chromium base images"
     },
 
-    // Alpine minors move by hand: the node stage carries its Alpine in a tag
-    // suffix Renovate won't move, so bumping alpine alone splits the musl pair.
+    // Majors and minors get a PR of their own, so they never hold the group's
+    // digest bumps back.
+    {
+      "matchFileNames": ["images/node-chromium/Dockerfile"],
+      "matchUpdateTypes": ["major", "minor"],
+      "groupName": "node-chromium base majors and minors"
+    },
+
+    // Alpine bumps split off further: the node tag's -alpineX.Y suffix never
+    // moves, so one stays red until the node stage is bumped by hand. Rebased
+    // only on conflict, since each rebase re-runs the full image gate on a PR
+    // known to fail.
     {
       "matchFileNames": ["images/node-chromium/Dockerfile"],
       "matchPackageNames": ["alpine"],
       "matchUpdateTypes": ["major", "minor"],
-      "enabled": false
+      "groupName": "node-chromium Alpine",
+      "rebaseWhen": "conflicted"
     },
 
     // Trivy moves by hand. The scanner version is pinned in three places
     // scripts/lib/validate-trivy-pins.sh holds equal, one of them a Makefile
-    // no manager reads — so a PR touching only the two workflows lands a tree
-    // that fails its own lint.
+    // no manager reads — so a PR touching only the workflow and the action lands
+    // a tree that fails its own lint.
     {
       "matchPackageNames": [
         "aquasecurity/trivy",

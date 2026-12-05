@@ -123,11 +123,15 @@ they reach consumers:
 
 ### CVE Scanning (Trivy)
 
-The publish workflow scans the single-platform `:verify` image for
-CRITICAL and HIGH severity vulnerabilities before any registry interaction.
+Every PR builds and scans every image, and the publish workflow scans the
+single-platform `:verify` image again before any registry write. Both run
+the `build-verify-scan` action, so a green PR passed the gate its release will.
+A CVE in an image the PR didn't touch turns it red too, by design: it is
+fixed now rather than at that image's next release.
 
 Scan policy lives in the repo-root `trivy.yaml`, read by `make scan`, the
-publish workflow, and the CVE monitor, so local and CI scans cannot diverge.
+`build-verify-scan` action, and the CVE monitor, so local and CI scans cannot
+diverge.
 Only the per-image `.trivyignore.yaml` is chosen at the call site. The scanner
 version is pinned at each of those call sites — `trivy.yaml` lists them, and
 `make lint-actions` fails if they drift.
@@ -139,10 +143,10 @@ would stall the pipeline indefinitely. Only CVEs with a published fix fail the
 build. This policy should be revisited if the project adopts a vulnerability
 disclosure workflow or SLA-based patching cadence.
 
-Run the same scan locally:
+Run the same gate locally, for the host's arch:
 
 ```bash
-make scan
+make test-images
 ```
 
 ### Scheduled CVE Monitoring
@@ -152,7 +156,7 @@ published images. The `cve-monitor.yml` workflow closes this gap by scanning
 each published image on a schedule (Monday and Thursday at 08:00 UTC) and can
 also be triggered manually from the Actions tab.
 
-The scan reads the same `trivy.yaml` as the publish workflow, with the
+The scan reads the same `trivy.yaml` as the PR and publish gates, with the
 per-image `.trivyignore.yaml`. A clean scan produces a silent green run. If
 fixable vulnerabilities are found, the workflow opens a GitHub issue labeled
 `cve-monitor` and `security` with the full scan results.
