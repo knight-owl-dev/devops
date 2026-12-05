@@ -146,7 +146,10 @@ LINT_TARGETS := lint-lockfile lint-docker lint-sh lint-sh-fmt lint-actions \
 # wherever make runs, and host tools drift from the image's — shfmt formats
 # differently across minor versions. The aggregate targets therefore re-enter
 # the image. CI, already inside it, overrides with `LINT_RUNNER=make`.
-LINT_RUNNER ?= $(DOCKER_RUN) \
+#
+# GITHUB_TOKEN passes through when the host sets it: validate-action-pins then
+# gets GitHub's authenticated rate limit (5,000 req/hr, not 60).
+LINT_RUNNER ?= $(DOCKER_RUN) -e GITHUB_TOKEN \
 	-v "$(CURDIR):/work" -w /work $(TOOLS_IMAGE) make
 LINT_IMAGE_DEP := $(call image_dep,$(LINT_RUNNER))
 

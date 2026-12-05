@@ -16,6 +16,10 @@ jobs:
       # toolchain parity. This job already runs inside it, so run the linters
       # directly rather than nesting a container.
       - name: Lint
+        # Authenticated pin lookups: shared runner IPs exhaust the 60 req/hr
+        # unauthenticated limit.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: make lint LINT_RUNNER=make
 
   bats:
