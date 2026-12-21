@@ -3,12 +3,12 @@
 # ---------- node ----------
 # Only the node binary leaves this stage. npm, npx, yarn and corepack each
 # carry a vendored dependency tree for every CVE scan to report.
-FROM node:26-alpine3.25@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS node
+FROM node:26-alpine3.25@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS node
 
 # ---------- runtime ----------
 # Coupled to the node stage: its binary links against this Alpine's musl, so
 # both move together.
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 # Chromium from the distro, which is what gets the security updates.
 #
