@@ -113,3 +113,46 @@ vulnerabilities:
   - id: CVE-2026-140252
     statement: *npm-tar
     expired_at: 2027-01-19
+
+  - id: CVE-2026-140118
+    statement: *npm-tar
+    expired_at: 2027-01-19
+
+  - id: CVE-2026-140119
+    statement: *npm-tar
+    expired_at: 2027-01-19
+
+  - id: CVE-2026-140229
+    statement: *npm-tar
+    expired_at: 2027-01-19
+
+  - id: CVE-2026-97044
+    paths: &shfmt-path
+      - usr/local/bin/shfmt
+    statement: &shfmt-go >-
+      Go stdlib net/http and mime header-parsing flaws, fixed in Go 1.26.12 /
+      1.27.5. Affects shfmt v3.15.0 (Go 1.27.4), a formatter that serves and
+      parses no HTTP or MIME, so practical risk is negligible. Scoped to the
+      shfmt binary so gh, yq and actionlint stay gated. Tracking: #299.
+      Remove once shfmt ships a build on Go >= 1.26.12 or 1.27.5.
+    expired_at: 2027-02-05
+
+  - id: CVE-2026-97048
+    paths: *shfmt-path
+    statement: *shfmt-go
+    expired_at: 2027-02-05
+
+  - id: CVE-2026-97049
+    paths: *shfmt-path
+    statement: *shfmt-go
+    expired_at: 2027-02-05
+
+  - id: CVE-2026-97050
+    paths: *shfmt-path
+    statement: *shfmt-go
+    expired_at: 2027-02-05
+
+  - id: CVE-2026-97053
+    paths: *shfmt-path
+    statement: *shfmt-go
+    expired_at: 2027-02-05
