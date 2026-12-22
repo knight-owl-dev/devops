@@ -287,6 +287,11 @@ jobs:
         # One combined checksums.txt + release-body.md over every image's assets.
         run: ./scripts/generate-checksums.sh
 
+      - name: Generate versions file
+        # Every release carries it, changelog-only ones included: downstream
+        # resolves each image's latest assets through it.
+        run: ./scripts/generate-versions.sh
+
       - name: Create GitHub release (with assets)
         if: steps.pkg.outputs.has_assets == 'true'
         env:
@@ -300,7 +305,8 @@ jobs:
             --notes-file artifacts/release/release-body.md \
             artifacts/release/*.tar.gz \
             artifacts/release/*.deb \
-            artifacts/release/checksums.txt
+            artifacts/release/checksums.txt \
+            artifacts/release/versions.json
 
       - name: Create GitHub release (changelog only)
         if: steps.pkg.outputs.has_assets != 'true'
@@ -309,7 +315,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         # No distributable image changed — publish a changelog-only Release so the
         # tag still anchors a release entry, with no package assets.
-        run: gh release create "${TAG}" --generate-notes
+        run: gh release create "${TAG}" --generate-notes artifacts/release/versions.json
 
   dispatch:
     name: Dispatch ${{ matrix.image }} downstream

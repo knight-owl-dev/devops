@@ -79,9 +79,10 @@ emulation.
 
 1. Downloads all `packages-*` artifacts and generates one combined
    `checksums.txt` + `release-body.md`
-2. Always creates a GitHub Release for the tag with auto-generated notes — with
+2. Generates `versions.json`
+3. Always creates a GitHub Release for the tag with auto-generated notes — with
    the package assets attached when something is distributable, or
-   changelog-only otherwise
+   changelog-only otherwise; `versions.json` is attached either way
 
 ### dispatch — notify downstream (per image in the packaging set)
 
@@ -113,6 +114,12 @@ Each distributable image contributes:
 A single `checksums.txt` covers every asset in the release. Downstream repos
 (`homebrew-tap`, `apt`) are notified via `repository_dispatch` and pull the
 assets from the release.
+
+Every release also carries `versions.json`, mapping each released distributable
+image to its version — the tag of the release holding its assets, e.g.
+`{"ci-tools":"1.8.6"}`. A release ships assets only for images it rebuilt, so
+downstream resolves an image's latest version from the latest release's
+`versions.json`, not from its tag.
 
 ## Adding a New Image
 
