@@ -34,3 +34,27 @@ setup() {
   assert_success
   assert_output '["ci-tools","docs"]'
 }
+
+@test "json_object renders an empty object for no arguments" {
+  # shellcheck disable=SC1090
+  source "${LIB}"
+  run json_object
+  assert_success
+  assert_output "{}"
+}
+
+@test "json_object renders key/value pairs" {
+  # shellcheck disable=SC1090
+  source "${LIB}"
+  run json_object ci-tools 1.8.6 docs 1.8.7
+  assert_success
+  assert_output '{"ci-tools":"1.8.6","docs":"1.8.7"}'
+}
+
+@test "json_object rejects an odd argument count" {
+  # shellcheck disable=SC1090
+  source "${LIB}"
+  run json_object ci-tools
+  assert_failure
+  assert_output --partial "key/value pairs"
+}
